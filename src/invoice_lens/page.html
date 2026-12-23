@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>invoice-lens</title>
+<style>
+  :root { --bg:#0a0f1e; --panel:#111930; --line:#24304f; --text:#e8ecf6; --muted:#8892b0; --mint:#64ffda; --warn:#ffc078 }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif }
+  header { display:flex; align-items:center; gap:18px; padding:16px 24px; border-bottom:1px solid var(--line); flex-wrap:wrap }
+  h1 { font-size:18px; margin:0; margin-right:auto } a { color:var(--mint) }
+  main { display:grid; grid-template-columns:300px minmax(0,1fr); min-height:calc(100vh - 60px) }
+  nav { border-right:1px solid var(--line) }
+  nav button { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); color:inherit; font:inherit; padding:12px 20px; cursor:pointer }
+  nav button.on { background:var(--panel) } nav small { color:var(--muted); display:block }
+  .review { color:var(--warn) } .approved { color:var(--mint) } .rejected { color:var(--muted) }
+  #detail { padding:24px; display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-content:start }
+  .fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:0 16px }
+  label { display:block; color:var(--muted); font-size:13px; margin-bottom:12px }
+  input { display:block; width:100%; background:var(--panel); border:1px solid var(--line); border-radius:6px; color:var(--text); font:15px ui-monospace,monospace; padding:8px 10px; margin-top:3px }
+  table { border-collapse:collapse; width:100%; max-width:760px; margin:6px 0 16px } td input { font-size:13px; padding:6px 7px; margin:0 } th { color:var(--muted); font-weight:500; font-size:13px; text-align:left }
+  td,th { padding:3px 3px } th:first-child { width:40% } ul { margin:0 0 18px; padding-left:18px; color:var(--warn) }
+  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0; padding:16px; overflow:auto; font:11.5px/1.5 ui-monospace,monospace; max-height:340px }
+  .act { background:var(--mint); color:#06121a; border:0; border-radius:6px; font:600 14px system-ui; padding:10px 16px; cursor:pointer }
+  .act.alt { background:none; color:var(--muted); border:1px solid var(--line) } :focus-visible { outline:2px solid var(--mint); outline-offset:1px }
+  .empty { color:var(--muted); padding:24px } @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr) } nav { border-right:0 } }
+</style>
+<header><h1>invoice-lens</h1><span id="count"></span><a href="/export.csv">Export approved as CSV</a></header>
+<main><nav id="list" aria-label="Invoices"></nav><section id="detail"><p class="empty">Choose an invoice.</p></section></main>
+<script>
+const FIELDS = { supplier: "Supplier", ruc: "RUC", number: "Invoice number", date: "Date", subtotal: "Subtotal", tax: "ITBMS", total: "Total" };
+const LINE = { description: "Description", quantity: "Qty", unit_price: "Price", tax_rate: "%", amount: "Amount" };
+const $ = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const api = async (path, options) => { const r = await fetch(path, options); if (!r.ok) throw new Error(`Server error ${r.status}`); return r.json(); };
+const list = document.querySelector("#list"), detail = document.querySelector("#detail");
+let current = null;
+
+async function refresh() {
+  const rows = await api("/api/invoices");
+  rows.sort((a, b) => (a.status !== "review") - (b.status !== "review") || a.id - b.id);
+  document.querySelector("#count").textContent = `${rows.filter(r => r.status === "review").length} to review, ${rows.filter(r => r.status === "approved").length} approved`;
+  list.replaceChildren(...rows.map(r => $("button", { className: r.id === current ? "on" : "", onclick: () => open(r.id) },
+    r.data.supplier ?? r.file, $("small", {}, $("span", { className: r.status, textContent: r.status }), ` · ${r.data.total ?? "?"} · ${r.file}`))));
+}
+
+async function open(id) {
+  current = id;
+  const row = await api(`/api/invoices/${id}`);
+  const form = $("form");
+  if (row.problems.length) form.append($("ul", {}, ...row.problems.map(p => $("li", { textContent: p }))));
+  form.append($("div", { className: "fields" }, ...Object.entries(FIELDS).map(([key, label]) => $("label", {}, label, $("input", { name: key, value: row.data[key] ?? "" })))));
+  const body = $("tbody", {}, ...[...row.data.lines, {}].map(line => $("tr", {}, ...Object.entries(LINE).map(([key, label]) =>
+    $("td", {}, $("input", { value: line[key] ?? "", ariaLabel: label }))))));
+  form.append($("table", {}, $("thead", {}, $("tr", {}, ...Object.values(LINE).map(l => $("th", { textContent: l })))), body));
+  form.append($("button", { className: "act", textContent: "Save and check" }), " ",
+    $("button", { type: "button", className: "act alt", textContent: "Reject", onclick: async () => { await api(`/api/invoices/${id}/reject`, { method: "POST" }); await open(id); } }));
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const data = Object.fromEntries(Object.keys(FIELDS).map(k => [k, form.elements[k].value]));
+    data.lines = [...body.rows].map(tr => Object.fromEntries(Object.keys(LINE).map((k, i) => [k, tr.cells[i].firstChild.value]))).filter(l => l.amount);
+    await api(`/api/invoices/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    await open(id);
+  };
+  detail.replaceChildren($("pre", { textContent: row.text, tabIndex: 0 }), form);
+  await refresh();
+}
+refresh().then(() => list.querySelector("button")?.click());
+</script>
+</html>
