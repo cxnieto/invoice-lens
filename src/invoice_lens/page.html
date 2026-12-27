@@ -3,27 +3,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>invoice-lens</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0f1e'/%3E%3Cpath d='M9 6h11l4 4v16H9z' fill='%23fff'/%3E%3Ccircle cx='15' cy='17' r='5' fill='none' stroke='%231aa583' stroke-width='2.4'/%3E%3Cpath d='M19 21l5 5' stroke='%231aa583' stroke-width='2.6'/%3E%3C/svg%3E">
 <style>
   :root { --bg:#0a0f1e; --panel:#111930; --line:#24304f; --text:#e8ecf6; --muted:#8892b0; --mint:#64ffda; --warn:#ffc078 }
   * { box-sizing:border-box }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui,sans-serif }
   header { display:flex; align-items:center; gap:18px; padding:16px 24px; border-bottom:1px solid var(--line); flex-wrap:wrap }
   h1 { font-size:18px; margin:0; margin-right:auto } a { color:var(--mint) }
-  main { display:grid; grid-template-columns:300px minmax(0,1fr); min-height:calc(100vh - 60px) }
+  main { display:grid; grid-template-columns:270px minmax(0,1fr); min-height:calc(100vh - 60px) }
   nav { border-right:1px solid var(--line) }
   nav button { display:block; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); color:inherit; font:inherit; padding:12px 20px; cursor:pointer }
   nav button.on { background:var(--panel) } nav small { color:var(--muted); display:block }
   .review { color:var(--warn) } .approved { color:var(--mint) } .rejected { color:var(--muted) }
-  #detail { padding:24px; display:grid; grid-template-columns:minmax(0,1fr); gap:24px; align-content:start }
-  .fields { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:0 16px }
+  nav { overflow:hidden } nav h2 { margin:0; padding:18px 20px 8px; font-size:14px; font-weight:600; color:var(--muted) } nav button { display:flex; justify-content:space-between; gap:12px; border-left:3px solid transparent } nav button.on { border-left-color:var(--mint) } nav button:hover { background:var(--panel) } nav b { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap }
+  #detail { padding:26px; display:grid; grid-template-columns:minmax(0,1.6fr) minmax(370px,1fr); gap:28px; align-items:start; align-content:start } #detail form { position:sticky; top:20px }
+  .fields { display:grid; grid-template-columns:1fr 1fr; gap:0 16px } .fields label:first-child { grid-column:1 / -1 } .sums { display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:0 16px; margin-top:6px; padding-top:18px; border-top:1px solid var(--line) } .sums label:last-child input { font-size:19px; font-weight:700; padding:6px 10px }
   label { display:block; color:var(--muted); font-size:13px; margin-bottom:12px }
   input { display:block; width:100%; background:var(--panel); border:1px solid var(--line); border-radius:6px; color:var(--text); font:15px ui-monospace,monospace; padding:8px 10px; margin-top:3px }
-  table { border-collapse:collapse; width:100%; max-width:760px; margin:6px 0 16px } td input { font-size:13px; padding:6px 7px; margin:0 } th { color:var(--muted); font-weight:500; font-size:13px; text-align:left }
-  td,th { padding:3px 3px } th:first-child { width:40% } ul { margin:0 0 18px; padding-left:18px; color:var(--warn) }
-  pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; margin:0; padding:16px; overflow:auto; font:11.5px/1.5 ui-monospace,monospace; max-height:340px }
+  table { border-collapse:collapse; width:100%; margin:6px 0 16px } td input { font-size:12.5px; padding:6px 5px; margin:0 } th { color:var(--muted); font-weight:500; font-size:13px; text-align:left }
+  td,th { padding:3px 3px } th:first-child { width:32% } .problems { margin:0 0 20px; padding:13px 16px 13px 32px; border-radius:8px; background:#33240f; color:var(--warn) } input.look { border-color:var(--warn); background:#2a200f }
+  pre { background:#fdfdfb; color:#1c2333; border-radius:4px; margin:0; padding:34px 28px; overflow:auto; font:12px/1.6 ui-monospace,monospace; min-height:min(640px,70vh); max-height:calc(100vh - 120px); box-shadow:0 14px 40px #0006 }
   .act { background:var(--mint); color:#06121a; border:0; border-radius:6px; font:600 14px system-ui; padding:10px 16px; cursor:pointer }
   .act.alt { background:none; color:var(--muted); border:1px solid var(--line) } :focus-visible { outline:2px solid var(--mint); outline-offset:1px }
-  .empty { color:var(--muted); padding:24px } @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr) } nav { border-right:0 } }
+  .empty { color:var(--muted); padding:24px } @media (max-width:1180px) { #detail { grid-template-columns:minmax(0,1fr) } #detail form { position:static } pre { min-height:0; max-height:380px; padding:20px } } @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr) } nav { border-right:0; max-height:260px; overflow:auto; border-bottom:1px solid var(--line) } #detail { padding:18px } }
 </style>
 <header><h1>invoice-lens</h1><span id="count"></span><a href="/export.csv">Export approved as CSV</a></header>
 <main><nav id="list" aria-label="Invoices"></nav><section id="detail"><p class="empty">Choose an invoice.</p></section></main>
@@ -39,20 +41,36 @@ async function refresh() {
   const rows = await api("/api/invoices");
   rows.sort((a, b) => (a.status !== "review") - (b.status !== "review") || a.id - b.id);
   document.querySelector("#count").textContent = `${rows.filter(r => r.status === "review").length} to review, ${rows.filter(r => r.status === "approved").length} approved`;
-  list.replaceChildren(...rows.map(r => $("button", { className: r.id === current ? "on" : "", onclick: () => open(r.id) },
-    r.data.supplier ?? r.file, $("small", {}, $("span", { className: r.status, textContent: r.status }), ` · ${r.data.total ?? "?"} · ${r.file}`))));
+  const cash = n => n == null ? "?" : Number(n).toLocaleString("en", { minimumFractionDigits: 2 });
+  list.replaceChildren(...Object.entries({ review: "To review", approved: "Approved", rejected: "Rejected" }).flatMap(([status, title]) => {
+    const some = rows.filter(r => r.status === status);
+    return some.length ? [$("h2", { className: status, textContent: `${title} (${some.length})` }), ...some.map(r => $("button", { className: r.id === current ? "on" : "", onclick: () => open(r.id) },
+      $("span", {}, r.data.supplier ?? "No supplier", $("small", { textContent: r.file })), $("b", { textContent: cash(r.data.total) })))] : [];
+  }));
+}
+
+// Columns that are blank on every line only push the amounts out of sight.
+function narrow(text) {
+  const rows = text.split("\n"), width = Math.max(...rows.map(r => r.length)), keep = [];
+  for (let i = 0, blank = 0; i < width; i++) {
+    blank = rows.every(r => (r[i] ?? " ") === " ") ? blank + 1 : 0;
+    if (blank < 4) keep.push(i);
+  }
+  return rows.map(r => keep.map(i => r[i] ?? "").join("").trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 async function open(id) {
   current = id;
   const row = await api(`/api/invoices/${id}`);
   const form = $("form");
-  if (row.problems.length) form.append($("ul", {}, ...row.problems.map(p => $("li", { textContent: p }))));
-  form.append($("div", { className: "fields" }, ...Object.entries(FIELDS).map(([key, label]) => $("label", {}, label, $("input", { name: key, value: row.data[key] ?? "" })))));
+  if (row.problems.length) form.append($("ul", { className: "problems" }, ...row.problems.map(p => $("li", { textContent: p }))));
+  const field = key => $("label", {}, FIELDS[key], $("input", { name: key, value: row.data[key] ?? "", className: row.problems.some(p => p.startsWith(`${key} `)) ? "look" : "" }));
+  form.append($("div", { className: "fields" }, ...["supplier", "ruc", "number", "date"].map(field)));
   const body = $("tbody", {}, ...[...row.data.lines, {}].map(line => $("tr", {}, ...Object.entries(LINE).map(([key, label]) =>
     $("td", {}, $("input", { value: line[key] ?? "", ariaLabel: label }))))));
   form.append($("table", {}, $("thead", {}, $("tr", {}, ...Object.values(LINE).map(l => $("th", { textContent: l })))), body));
-  form.append($("button", { className: "act", textContent: "Save and check" }), " ",
+  form.append($("div", { className: "sums" }, ...["subtotal", "tax", "total"].map(field)));
+  form.append($("button", { className: "act", style: "margin-top:8px", textContent: "Save and check" }), " ",
     $("button", { type: "button", className: "act alt", textContent: "Reject", onclick: async () => { await api(`/api/invoices/${id}/reject`, { method: "POST" }); await open(id); } }));
   form.onsubmit = async event => {
     event.preventDefault();
@@ -61,9 +79,19 @@ async function open(id) {
     await api(`/api/invoices/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     await open(id);
   };
-  detail.replaceChildren($("pre", { textContent: row.text, tabIndex: 0 }), form);
+  detail.replaceChildren($("pre", { textContent: narrow(row.text), tabIndex: 0 }), form);
+  fit();
   await refresh();
 }
+// The total has to be in sight without scrolling sideways.
+function fit() {
+  const paper = document.querySelector("pre");
+  if (!paper) return;
+  paper.style.fontSize = "13px";
+  const room = paper.clientWidth / paper.scrollWidth;
+  if (room < 1) paper.style.fontSize = `${Math.max(8.5, Math.floor(130 * room) / 10 - 0.4)}px`;
+}
+addEventListener("resize", fit);
 refresh().then(() => list.querySelector("button")?.click());
 </script>
 </html>

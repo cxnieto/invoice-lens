@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 from pypdf import PdfReader
@@ -28,6 +30,41 @@ _LINE = re.compile(
     rf"(?P<price>{AMOUNT})\s{{2,}}(?:(?P<rate>\d{{1,2}})\s?%\s{{2,}})?(?P<amount>{AMOUNT})\s*$",
     re.M,
 )
+
+
+IMAGES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
+# Under this, a line of a scan is not trusted. It goes from 0 to 1.
+CLEAR = 0.97
+
+
+@dataclass(frozen=True)
+class Text:
+    text: str
+    # Lines of a scan that were hard to read. Whatever is taken from them needs a person.
+    unclear: tuple[str, ...] = ()
+    scanned: bool = False
+
+
+def read_file(path: str | Path) -> Text:
+    """A PDF with text, or a scan or a photo when `legible` is installed."""
+    path = Path(path)
+    text = "" if path.suffix.lower() in IMAGES else read_pdf(path)
+    if text.strip():
+        return Text(text)
+    try:
+        from legible import read
+    except ImportError:
+        return Text("")
+    pages = read(path, _reader()).pages
+    unclear = tuple(x.text for p in pages for x in p.lines if x.sure < CLEAR)
+    return Text("\n".join(p.layout for p in pages), unclear, scanned=True)
+
+
+@cache
+def _reader():
+    from legible import Reader
+
+    return Reader()
 
 
 def read_pdf(path: str | Path) -> str:

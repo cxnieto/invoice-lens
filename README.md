@@ -74,12 +74,26 @@ Then I put errors into correct readings, to see if the checks notice:
 
 Full tables in [`evals/results.md`](evals/results.md).
 
+### On paper
+
+With `pip install -e ".[scans]"` it reads scans and photos too, on your PC, through [legible](https://github.com/cxnieto/legible). Sums prove the amounts, but nothing proves who, when and which number. So when one of those was hard to read, the invoice goes to review even if everything adds up.
+
+`python evals/run_scans.py` prints the invoices of layouts A, B, C and E and reads them back:
+
+| Paper | Read right | Approved | Approved with an error |
+|---|---|---|---|
+| Clean scan | 40/40 | 39 | 0 |
+| Crooked photo | 40/40 | 31 | 0 |
+| Poor copy, 100 dpi with grain | 25/40 | 32 | 10 |
+
+The 10 errors are all in the name of the supplier, such as "Papeleria" for "Papelería". No amount, RUC, number or date was approved wrong. The paper is simulated by a program.
+
 ## Limitations
 
 - **The invoices are synthetic.** I made them, and companies, RUCs and amounts are invented. Real invoices will have layouts the rules don't know, and those will go to review.
 - **The invoice number can't be proved.** Arithmetic doesn't cover it, so any other code on the page passes. It is the first field to look at in a review.
 - Only the first line of a long description is kept.
-- PDFs that are scans have no text. They are detected and sent to review; there is no OCR.
+- On poor copies the name of a supplier can lose an accent and still be approved. Its RUC does not.
 - The model step is tested with fixed replies. With SmolLM2 135M it solved none of the 10 invoices I tried and approved none wrong. I haven't measured a model of a useful size.
 - The check digit (DV) of the RUC isn't verified.
 - The review page has no login. It is meant to run on your own PC.

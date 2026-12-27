@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pypdf.errors import PyPdfError
 
-from .extract import read_pdf
+from .extract import IMAGES, read_file
 from .llm import LLM
 from .pipeline import process
 from .store import Store
@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="invoice-lens", description="Invoices from Panama into validated data.")
     parser.add_argument("--db", default="invoices.db")
     sub = parser.add_subparsers(dest="command", required=True)
-    p = sub.add_parser("add", help="read PDFs, or every PDF in a folder")
+    p = sub.add_parser("add", help="read PDFs, scans and photos, or all of them in a folder")
     p.add_argument("paths", nargs="+")
     p.add_argument("--llm", action="store_true", help="ask the configured model when the rules are not enough")
     p = sub.add_parser("export", help="write approved invoices to CSV")
@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
         uvicorn.run(create_app(store), port=ns.port)
         return 0
 
-    files = [f for p in map(Path, ns.paths) for f in (sorted(p.glob("*.pdf")) if p.is_dir() else [p])]
+    files = [f for p in map(Path, ns.paths) for f in (_inside(p) if p.is_dir() else [p])]
     llm, failed = LLM() if ns.llm else None, 0
     for file in files:
         try:
@@ -48,14 +48,18 @@ def main(argv: list[str] | None = None) -> int:
             if store.has(sha):
                 print(f"already read  {file.name}")
                 continue
-            text = read_pdf(file)
-        except (OSError, PyPdfError) as e:
+            read = read_file(file)
+        except (OSError, PyPdfError, RuntimeError) as e:
             print(f"error         {file.name}: {e}", file=sys.stderr)
             failed += 1
             continue
-        result = process(text, llm)
-        invoice_id, status = store.add(file.name, sha, text, result)
+        result = process(read, llm)
+        invoice_id, status = store.add(file.name, sha, read.text, result)
         print(f"{status:<13} {file.name}  {result.invoice.supplier or '?'}  {result.invoice.total or '?'}")
         for problem in store.get(invoice_id)["problems"]:
             print(f"              - {problem}")
     return 2 if failed else 0
+
+
+def _inside(folder: Path) -> list[Path]:
+    return sorted(f for f in folder.iterdir() if f.suffix.lower() in {".pdf", *IMAGES})

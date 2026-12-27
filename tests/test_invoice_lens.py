@@ -13,7 +13,7 @@ from generate import dataset  # noqa: E402
 
 from invoice_lens.checks import check  # noqa: E402
 from invoice_lens.cli import main  # noqa: E402
-from invoice_lens.extract import by_model, by_rules, read_pdf  # noqa: E402
+from invoice_lens.extract import Text, by_model, by_rules, read_file, read_pdf  # noqa: E402
 from invoice_lens.llm import LLMError  # noqa: E402
 from invoice_lens.model import Invoice, money, parse_date  # noqa: E402
 from invoice_lens.pipeline import process  # noqa: E402
@@ -189,3 +189,34 @@ def test_real_pdfs_through_the_cli(tmp_path, capsys):
 def test_pdf_text_keeps_columns(tmp_path):
     path = dataset(tmp_path, 1)[0][0]
     assert "Subtotal" in read_pdf(path)
+
+
+def test_a_scan_without_the_reader(tmp_path, monkeypatch):
+    from PIL import Image
+
+    Image.new("RGB", (400, 500), "white").save(tmp_path / "scan.pdf")
+    monkeypatch.setitem(sys.modules, "legible", None)
+    assert "invoice-lens[scans]" in process(read_file(tmp_path / "scan.pdf")).problems[0]
+
+
+def test_what_is_hard_to_read_needs_a_person(tmp_path):
+    path, _, truth, _ = dataset(tmp_path, 1)[0]
+    text = read_pdf(path)
+    assert process(Text(text, (), True)).problems == []
+    line = next(x for x in text.splitlines() if truth.ruc in x)
+    assert process(Text(text, (line,), True)).problems[0] == f"ruc is hard to read on the paper: {truth.ruc}"
+    line = next(x for x in text.splitlines() if "Subtotal" in x)
+    assert process(Text(text, (line,), True)).problems == []
+
+
+def test_reads_an_invoice_on_paper(tmp_path):
+    pytest.importorskip("legible")
+    from legible.document import images
+
+    path, _, truth, _ = dataset(tmp_path, 1)[0]
+    page = next(images(path))[1].rotate(1.5, fillcolor="white")
+    page.save(tmp_path / "photo.jpg")
+    read = read_file(tmp_path / "photo.jpg")
+    result = process(read)
+    assert read.scanned and result.invoice.total == truth.total and result.invoice.ruc == truth.ruc
+    assert [x.amount for x in result.invoice.lines] == [x.amount for x in truth.lines]
