@@ -26,6 +26,7 @@
   .act { background:var(--mint); color:#06121a; border:0; border-radius:6px; font:600 14px system-ui; padding:10px 16px; cursor:pointer }
   .act.alt { background:none; color:var(--muted); border:1px solid var(--line) } :focus-visible { outline:2px solid var(--mint); outline-offset:1px }
   .empty { color:var(--muted); padding:24px } @media (max-width:1180px) { #detail { grid-template-columns:minmax(0,1fr) } #detail form { position:static } pre { min-height:0; max-height:380px; padding:20px } } @media (max-width:900px) { main { grid-template-columns:minmax(0,1fr) } nav { border-right:0; max-height:260px; overflow:auto; border-bottom:1px solid var(--line) } #detail { padding:18px } }
+  @media (max-width:640px) { #detail pre { font-size:clamp(6.4px,1.9vw,12px); padding:16px 12px } }
 </style>
 <header><h1>invoice-lens</h1><span id="count"></span><a href="/export.csv">Export approved as CSV</a></header>
 <main><nav id="list" aria-label="Invoices"></nav><section id="detail"><p class="empty">Choose an invoice.</p></section></main>
