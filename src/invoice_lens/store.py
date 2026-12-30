@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -52,10 +53,11 @@ class Store:
 
     def all(self, status: str | None = None) -> list[dict]:
         rows = self.db.execute("SELECT * FROM invoices WHERE ?1 IS NULL OR status = ?1 ORDER BY id", (status,))
-        return [{**dict(r), "data": json.loads(r["data"]), "problems": json.loads(r["problems"])} for r in rows]
+        return [_read(r) for r in rows]
 
     def get(self, invoice_id: int) -> dict | None:
-        return next((r for r in self.all() if r["id"] == invoice_id), None)
+        rows = self.db.execute("SELECT * FROM invoices WHERE id = ?", (invoice_id,))
+        return next((_read(r) for r in rows), None)
 
     def review(self, invoice_id: int, data: dict) -> list[str]:
         """Save what a person corrected. The same checks run again, and it stays in the queue if something is off."""
@@ -88,6 +90,10 @@ class Store:
         return out.getvalue()
 
 
+def _read(row: sqlite3.Row) -> dict:
+    return {**dict(row), "data": json.loads(row["data"]), "problems": json.loads(row["problems"])}
+
+
 def _row(invoice: Invoice, problems: list[str]) -> tuple:
     data = json.dumps(invoice.to_dict(), ensure_ascii=False)
     return invoice.ruc, invoice.number, data, json.dumps(problems, ensure_ascii=False)
@@ -96,4 +102,5 @@ def _row(invoice: Invoice, problems: list[str]) -> tuple:
 def _safe(value: str | None) -> str:
     """Spreadsheets run cells that start with these characters, and the text comes from someone else's PDF."""
     value = value or ""
-    return f"'{value}" if value.startswith(("=", "+", "@", "\t")) else value
+    risky = value.startswith(("=", "+", "@", "\t", "\r")) or re.match(r"-(?![\d.]+$)", value)
+    return f"'{value}" if risky else value

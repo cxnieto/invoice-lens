@@ -17,7 +17,7 @@ from invoice_lens.extract import Text, by_model, by_rules, read_file, read_pdf  
 from invoice_lens.llm import LLMError  # noqa: E402
 from invoice_lens.model import Invoice, money, parse_date  # noqa: E402
 from invoice_lens.pipeline import process  # noqa: E402
-from invoice_lens.store import Store  # noqa: E402
+from invoice_lens.store import Store, _safe  # noqa: E402
 from invoice_lens.web import create_app  # noqa: E402
 
 TEXT = """Suministros Lunaria, S.A.            Factura No. F-0102
@@ -115,7 +115,7 @@ def test_model_answer_goes_through_the_same_checks():
 
 
 @pytest.mark.parametrize(
-    "reply", ["", "no json here", "[1, 2]", '{"lines": "x"}', '{"lines": [1, {}]}', '{"total": {}}']
+    "reply", ["", "no json here", "[1, 2]", '{"lines": 5}', '{"lines": "x"}', '{"lines": [1, {}]}', '{"total": {}}']
 )
 def test_model_nonsense_is_harmless(reply):
     assert by_model(TEXT, lambda m: reply) == Invoice()
@@ -220,3 +220,15 @@ def test_reads_an_invoice_on_paper(tmp_path):
     result = process(read)
     assert read.scanned and result.invoice.total == truth.total and result.invoice.ruc == truth.ruc
     assert [x.amount for x in result.invoice.lines] == [x.amount for x in truth.lines]
+
+
+def test_a_model_that_thinks_aloud():
+    reply = f"<think>maybe {{}}</think>{json.dumps(good().to_dict())}"
+    assert by_model(TEXT, lambda m: reply) == good()
+
+
+@pytest.mark.parametrize(
+    ("value", "safe"), [("-2+3+cmd|' /C calc'!A0", False), ("\r=1", False), ("-107.00", True), ("Super 99", True)]
+)
+def test_only_what_a_spreadsheet_would_run_is_quoted(value, safe):
+    assert (_safe(value) == value) == safe

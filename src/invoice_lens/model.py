@@ -65,7 +65,8 @@ class Invoice:
         """Accepts what a model or a form sends. Values that make no sense become None and fail the checks later."""
         text = {k: str(data[k]).strip() or None if data.get(k) is not None else None for k in FIELDS}
         lines = []
-        for row in data.get("lines") or []:
+        rows = data.get("lines")
+        for row in rows if isinstance(rows, list) else []:
             if not isinstance(row, dict):
                 continue
             quantity, price, amount = (money(row.get(k)) for k in ("quantity", "unit_price", "amount"))

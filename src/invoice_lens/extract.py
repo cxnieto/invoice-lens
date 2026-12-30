@@ -121,6 +121,7 @@ def by_model(text: str, llm: Callable[[list[dict]], str], problems: list[str] | 
     if problems:
         ask += "\n\nA first reading had these problems, look at them with care:\n- " + "\n- ".join(problems)
     reply = llm([{"role": "system", "content": SYSTEM}, {"role": "user", "content": ask}])
+    reply = re.sub(r"^.*</think>", "", reply, flags=re.DOTALL)
     start, end = reply.find("{"), reply.rfind("}")
     try:
         data = json.loads(reply[start : end + 1])
